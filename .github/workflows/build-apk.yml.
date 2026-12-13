@@ -1,0 +1,384 @@
+name: Build RPFSkinEditor APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      make_key:
+        description: "(Opsional) Isi sandi baru, min 8 karakter, untuk MEMBUAT kunci rilis dan menandatangani APK/AAB. Kosongkan untuk build biasa."
+        required: false
+        default: ""
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Susun proyek Android dari file HTML
+        run: |
+          set -e
+          FIND=$(ls -1 *.html 2>/dev/null | head -n 1)
+          if [ -z "$FIND" ]; then echo "ERROR: file .html tidak ditemukan di root repository. Upload file HTML Anda."; exit 1; fi
+          mkdir -p app/src/main/assets/www app/src/main/java/id/rpfskineditor/app app/src/main/res/values
+          cp "$FIND" app/src/main/assets/www/index.html
+          mkdir -p app/src/main/res/mipmap-xxxhdpi
+          mkdir -p app/src/main/res/mipmap-xxhdpi
+          mkdir -p app/src/main/res/mipmap-xhdpi
+          mkdir -p app/src/main/res/mipmap-hdpi
+          mkdir -p app/src/main/res/mipmap-mdpi
+          mkdir -p $(dirname settings.gradle)
+          cat > settings.gradle <<'RPF_EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "RPFSkinEditor"
+          include ':app'
+          RPF_EOF
+          mkdir -p $(dirname build.gradle)
+          cat > build.gradle <<'RPF_EOF'
+          plugins { id 'com.android.application' version '8.7.3' apply false }
+          RPF_EOF
+          mkdir -p $(dirname gradle.properties)
+          cat > gradle.properties <<'RPF_EOF'
+          org.gradle.jvmargs=-Xmx2g
+          android.useAndroidX=true
+          RPF_EOF
+          mkdir -p $(dirname app/build.gradle)
+          cat > app/build.gradle <<'RPF_EOF'
+          plugins { id 'com.android.application' }
+
+          android {
+              namespace 'id.rpfskineditor.app'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'id.rpfskineditor.app'
+                  minSdk 24
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0.0'
+              }
+              signingConfigs {
+                  release {
+                      if (System.getenv('KEYSTORE_FILE')) {
+                          storeFile file(System.getenv('KEYSTORE_FILE'))
+                          storePassword System.getenv('KEYSTORE_PASSWORD')
+                          keyAlias System.getenv('KEY_ALIAS')
+                          keyPassword System.getenv('KEY_PASSWORD')
+                      }
+                  }
+              }
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                      if (System.getenv('KEYSTORE_FILE')) { signingConfig signingConfigs.release }
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              androidResources { noCompress 'html' }
+          }
+
+          dependencies {
+              implementation 'androidx.webkit:webkit:1.12.1'
+          }
+          RPF_EOF
+          mkdir -p $(dirname app/src/main/AndroidManifest.xml)
+          cat > app/src/main/AndroidManifest.xml <<'RPF_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:label="RPFSkinEditor"
+                  android:largeHeap="true"
+                  android:hardwareAccelerated="true"
+                  android:theme="@style/AppTheme">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode|density"
+                      android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          RPF_EOF
+          mkdir -p $(dirname app/src/main/res/values/styles.xml)
+          cat > app/src/main/res/values/styles.xml <<'RPF_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+                  <item name="android:windowBackground">#0b0d14</item>
+                  <item name="android:statusBarColor">#0b0d14</item>
+                  <item name="android:navigationBarColor">#0b0d14</item>
+                  <item name="android:colorBackground">#0b0d14</item>
+              </style>
+          </resources>
+          RPF_EOF
+          mkdir -p $(dirname app/src/main/java/id/rpfskineditor/app/MainActivity.java)
+          cat > app/src/main/java/id/rpfskineditor/app/MainActivity.java <<'RPF_EOF'
+          package id.rpfskineditor.app;
+
+          import android.annotation.SuppressLint;
+          import android.app.Activity;
+          import android.content.ActivityNotFoundException;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.util.Base64;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.ValueCallback;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebResourceResponse;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.widget.FrameLayout;
+          import android.widget.Toast;
+
+          import androidx.webkit.WebViewAssetLoader;
+
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import java.io.OutputStream;
+
+          public class MainActivity extends Activity {
+              private static final int REQ_FILE = 101;
+              private static final int REQ_SAVE = 102;
+              private static final String HOME = "https://appassets.androidplatform.net/assets/www/index.html";
+
+              private WebView web;
+              private ValueCallback<Uri[]> filePathCallback;
+              private WebViewAssetLoader loader;
+
+              private File tmp;
+              private FileOutputStream tmpOut;
+              private String pendingName = "output.rpf";
+
+              private static final String JS =
+                  "(function(){if(window.__rpfHook)return;window.__rpfHook=true;"
+                + "var orig=HTMLAnchorElement.prototype.click;"
+                + "async function send(url,name){try{"
+                + "var blob=await (await fetch(url)).blob();"
+                + "AndroidSaver.begin(name||'output.rpf');"
+                + "var CH=3*1024*1024;"
+                + "for(var o=0;o<blob.size;o+=CH){"
+                + "var u8=new Uint8Array(await blob.slice(o,o+CH).arrayBuffer());"
+                + "var bin='',S=0x8000;"
+                + "for(var i=0;i<u8.length;i+=S){bin+=String.fromCharCode.apply(null,u8.subarray(i,i+S));}"
+                + "AndroidSaver.chunk(btoa(bin));}"
+                + "AndroidSaver.end();"
+                + "}catch(e){AndroidSaver.fail(String(e));}}"
+                + "HTMLAnchorElement.prototype.click=function(){"
+                + "if(this.hasAttribute('download')&&this.href&&this.href.indexOf('blob:')===0&&window.AndroidSaver){"
+                + "send(this.href,this.getAttribute('download'));return;}"
+                + "return orig.apply(this,arguments);};})();";
+
+              @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+
+                  loader = new WebViewAssetLoader.Builder()
+                          .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                          .build();
+
+                  FrameLayout root = new FrameLayout(this);
+                  root.setBackgroundColor(Color.parseColor("#0b0d14"));
+                  web = new WebView(this);
+                  web.setBackgroundColor(Color.parseColor("#0b0d14"));
+                  root.addView(web, new FrameLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                  setContentView(root);
+
+                  root.setOnApplyWindowInsetsListener((v, insets) -> {
+                      v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                              insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+                      return insets;
+                  });
+
+                  WebSettings s = web.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setAllowFileAccess(false);
+                  s.setAllowContentAccess(true);
+                  s.setMediaPlaybackRequiresUserGesture(false);
+
+                  web.addJavascriptInterface(new Saver(), "AndroidSaver");
+
+                  web.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                          return loader.shouldInterceptRequest(request.getUrl());
+                      }
+
+                      @Override
+                      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                          Uri u = request.getUrl();
+                          if ("appassets.androidplatform.net".equals(u.getHost())) return false;
+                          if ("blob".equals(u.getScheme()) || "data".equals(u.getScheme())) return false;
+                          try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException ignored) {}
+                          return true;
+                      }
+
+                      @Override
+                      public void onPageFinished(WebView view, String url) {
+                          view.evaluateJavascript(JS, null);
+                      }
+                  });
+
+                  web.setWebChromeClient(new WebChromeClient() {
+                      @Override
+                      public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams params) {
+                          if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                          filePathCallback = cb;
+                          try {
+                              Intent i = params.createIntent();
+                              i.setType("*/*");
+                              startActivityForResult(i, REQ_FILE);
+                          } catch (Exception e) {
+                              filePathCallback = null;
+                              toast("Tidak dapat membuka pemilih file");
+                              return false;
+                          }
+                          return true;
+                      }
+                  });
+
+                  if (savedInstanceState != null) web.restoreState(savedInstanceState);
+                  else web.loadUrl(HOME);
+              }
+
+              private void toast(final String m) {
+                  runOnUiThread(() -> Toast.makeText(MainActivity.this, m, Toast.LENGTH_LONG).show());
+              }
+
+              /** Dipanggil dari JavaScript untuk menyimpan hasil edit. */
+              private class Saver {
+                  @JavascriptInterface
+                  public void begin(String name) {
+                      try {
+                          if (tmpOut != null) tmpOut.close();
+                          tmp = new File(getCacheDir(), "save.tmp");
+                          tmpOut = new FileOutputStream(tmp, false);
+                          pendingName = (name == null || name.trim().isEmpty()) ? "output.rpf" : name.replaceAll("[\\\\/:*?\"<>|]", "_");
+                      } catch (Exception e) { toast("Gagal menyiapkan penyimpanan: " + e.getMessage()); }
+                  }
+
+                  @JavascriptInterface
+                  public void chunk(String b64) {
+                      try { tmpOut.write(Base64.decode(b64, Base64.DEFAULT)); }
+                      catch (Exception e) { toast("Gagal menulis data: " + e.getMessage()); }
+                  }
+
+                  @JavascriptInterface
+                  public void end() {
+                      try { tmpOut.close(); tmpOut = null; } catch (Exception ignored) {}
+                      runOnUiThread(() -> {
+                          Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                          i.addCategory(Intent.CATEGORY_OPENABLE);
+                          i.setType("application/octet-stream");
+                          i.putExtra(Intent.EXTRA_TITLE, pendingName);
+                          try { startActivityForResult(i, REQ_SAVE); }
+                          catch (Exception e) { toast("Tidak dapat membuka dialog simpan"); }
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public void fail(String msg) { toast("Gagal menyimpan: " + msg); }
+              }
+
+              @Override
+              protected void onActivityResult(int req, int res, Intent data) {
+                  super.onActivityResult(req, res, data);
+                  if (req == REQ_FILE) {
+                      Uri[] result = null;
+                      if (res == RESULT_OK && data != null) {
+                          result = WebChromeClient.FileChooserParams.parseResult(res, data);
+                      }
+                      if (filePathCallback != null) { filePathCallback.onReceiveValue(result); filePathCallback = null; }
+                  } else if (req == REQ_SAVE) {
+                      if (res == RESULT_OK && data != null && data.getData() != null) {
+                          final Uri dest = data.getData();
+                          new Thread(() -> {
+                              try (InputStream in = new java.io.FileInputStream(tmp);
+                                   OutputStream out = getContentResolver().openOutputStream(dest, "wt")) {
+                                  byte[] buf = new byte[1 << 16]; int n;
+                                  while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                                  out.flush();
+                                  toast("File tersimpan");
+                              } catch (Exception e) { toast("Gagal menyimpan: " + e.getMessage()); }
+                              finally { if (tmp != null) tmp.delete(); }
+                          }).start();
+                      } else if (tmp != null) { tmp.delete(); }
+                  }
+              }
+
+              @Override
+              protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
+
+              @Override
+              public void onBackPressed() {
+                  if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
+              }
+
+              @Override
+              protected void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }
+          }
+          RPF_EOF
+          echo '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' | base64 -d > /tmp/icon.png
+          cp /tmp/icon.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          cp /tmp/icon.png app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+          cp /tmp/icon.png app/src/main/res/mipmap-xhdpi/ic_launcher.png
+          cp /tmp/icon.png app/src/main/res/mipmap-hdpi/ic_launcher.png
+          cp /tmp/icon.png app/src/main/res/mipmap-mdpi/ic_launcher.png
+      - name: Build APK
+        env:
+          MAKE_KEY: ${{ inputs.make_key }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -e
+          KS=""; PASS=""
+          if [ -n "$MAKE_KEY" ]; then
+            keytool -genkeypair -keystore "$PWD/rpf-release.jks" -alias rpfkey -keyalg RSA -keysize 2048 -validity 10000 -storepass "$MAKE_KEY" -keypass "$MAKE_KEY" -dname "CN=RPFSkinEditor"
+            base64 -w0 rpf-release.jks > keystore-base64.txt
+            KS="$PWD/rpf-release.jks"; PASS="$MAKE_KEY"
+          elif [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            KS="$RUNNER_TEMP/release.jks"; PASS="$SECRET_PASS"
+          fi
+          gradle assembleDebug --no-daemon
+          if [ -n "$KS" ]; then
+            KEYSTORE_FILE="$KS" KEYSTORE_PASSWORD="$PASS" KEY_ALIAS=rpfkey KEY_PASSWORD="$PASS" gradle assembleRelease bundleRelease --no-daemon
+          fi
+      - name: Unggah APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RPFSkinEditor-APK
+          path: |
+            app/build/outputs/apk/**/*.apk
+            app/build/outputs/bundle/release/*.aab
+      - name: Unggah kunci rilis (SIMPAN BAIK-BAIK)
+        if: ${{ inputs.make_key != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: KUNCI-RILIS-JANGAN-HILANG
+          path: |
+            rpf-release.jks
+            keystore-base64.txt
