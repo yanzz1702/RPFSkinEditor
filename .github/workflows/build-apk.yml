@@ -24,14 +24,9 @@ jobs:
         run: |
           set -e
           FIND=$(ls -1 *.html 2>/dev/null | head -n 1)
-          if [ -z "$FIND" ]; then echo "ERROR: file .html tidak ditemukan di root repository. Upload file HTML Anda."; exit 1; fi
-          mkdir -p app/src/main/assets/www app/src/main/java/id/rpfskineditor/app app/src/main/res/values
+          if [ -z "$FIND" ]; then echo "ERROR: file .html tidak ditemukan di root repository."; exit 1; fi
+          mkdir -p app/src/main/assets/www
           cp "$FIND" app/src/main/assets/www/index.html
-          mkdir -p app/src/main/res/mipmap-xxxhdpi
-          mkdir -p app/src/main/res/mipmap-xxhdpi
-          mkdir -p app/src/main/res/mipmap-xhdpi
-          mkdir -p app/src/main/res/mipmap-hdpi
-          mkdir -p app/src/main/res/mipmap-mdpi
           mkdir -p $(dirname settings.gradle)
           cat > settings.gradle <<'RPF_EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
@@ -124,6 +119,48 @@ jobs:
                   <item name="android:colorBackground">#0b0d14</item>
               </style>
           </resources>
+          RPF_EOF
+          mkdir -p $(dirname app/src/main/res/values/colors.xml)
+          cat > app/src/main/res/values/colors.xml <<'RPF_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_bg">#6C5CFF</color>
+          </resources>
+          RPF_EOF
+          mkdir -p $(dirname app/src/main/res/drawable/ic_fg.xml)
+          cat > app/src/main/res/drawable/ic_fg.xml <<'RPF_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:fillColor="#FFFFFF" android:pathData="M36,30 L60,30 L72,42 L72,78 L36,78 Z" />
+              <path android:fillColor="#C8CDE6" android:pathData="M60,30 L72,42 L60,42 Z" />
+              <path android:fillColor="#3C32A0" android:pathData="M42,56 h24 v4 h-24 z M42,64 h24 v4 h-24 z M42,72 h14 v3 h-14 z" />
+          </vector>
+          RPF_EOF
+          mkdir -p $(dirname app/src/main/res/mipmap-anydpi/ic_launcher.xml)
+          cat > app/src/main/res/mipmap-anydpi/ic_launcher.xml <<'RPF_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:fillColor="#6C5CFF" android:pathData="M24,6 H84 A18,18 0 0 1 102,24 V84 A18,18 0 0 1 84,102 H24 A18,18 0 0 1 6,84 V24 A18,18 0 0 1 24,6 Z" />
+              <path android:fillColor="#FFFFFF" android:pathData="M36,30 L60,30 L72,42 L72,78 L36,78 Z" />
+              <path android:fillColor="#C8CDE6" android:pathData="M60,30 L72,42 L60,42 Z" />
+              <path android:fillColor="#3C32A0" android:pathData="M42,56 h24 v4 h-24 z M42,64 h24 v4 h-24 z M42,72 h14 v3 h-14 z" />
+          </vector>
+          RPF_EOF
+          mkdir -p $(dirname app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml)
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'RPF_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_bg" />
+              <foreground android:drawable="@drawable/ic_fg" />
+          </adaptive-icon>
           RPF_EOF
           mkdir -p $(dirname app/src/main/java/id/rpfskineditor/app/MainActivity.java)
           cat > app/src/main/java/id/rpfskineditor/app/MainActivity.java <<'RPF_EOF'
@@ -342,4 +379,36 @@ jobs:
               protected void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }
           }
           RPF_EOF
-          echo 'iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAAslElEQVR4nO2debQkR3Wnfzcis5ZX771e1FJrASFkqSV1owWN3AJhTqtBFoOE2exuNOZ4AYQXjTQYsdkzHD89zGDDOQiPjfEMc2awfexB023AIGgDBqQebI0AWQySWhtYC7JAaqn3V/WqMjPizh9ZWRWZlZmVtb1+WZ33nNedURU37s3IGze+zIrMJKyIMC0sgLY8CNq5m5T5zbt/s35GxZrZ3HLUS0tl2uq68AC8REja4inWRBB+C4YSsd8qABifh+r06CBeJ1TmHh3uox9nJ16H4+tktBPdt7BOhv6Isdlfh4fQ6bGjhSWE5+l9EHjAtizLdb3vlmrl77cajQd3v6f2tFl9xy6Wm/eBFxfB4U6bjES7deyyYwfL3UbQL9zAsy3GFYJwuePpa4jwYinFRgAgCYABTwOe1l3nkg62sQf9DkpsnR4dHkInbKdv8GfQSa3To5MQ/JHycIOMB+7npAEj7DKk9OtrDRABnus+y1CPWyV7jyD+jsPWXbtvpKVAfcculrt3hhPmuGViA2DXDpY7d0MHR+iDN7YuVqp0o2J9lSXEWZYFuApQCvC00gBABGYADKK+md/wfhLB3zcoY+yMI/hTA7dHZ0KZHzz4gOk/q2kwMxODyf9EWiVBUkLagFaAp9wniOgbLPUnd/12+Qe+EaYduyEmNRDGPgCiGf/913s7hZTvZqjLbEtartcJeM2AAIGIiID+03HfOj06iNcJlQvsmQD2ZOsPZmYCA9AgCCHLQpYFlNPyiKx7PKU+8bl3lXcFKpOYEcY2ABYWWHQZn+kD7/TeTELcLIW4QgNwPQazVu2AF4Nll+Eyf2wWD5UzBv+AdsaR+dMHdjbsyZQMIpl/vHhm2uzfHwzWAJiIpCxVQBJQyrmLlLh1103W5wHi7jkCaYxBxjIAzKz/3uv5TZL079q22MoMtDylmNnP8kmZPlousGdasKetk97PvWVmBjNAbJerEhLwXOe7WvMffeGmyheA8c0GIw4A/+rO4iLp972dz7Ns/QEhxNuYAddTSsPP9qaloYO/wJ7pwJ64Oil2GKwZYLtSlSBAKfczblN/9EvvrjyysMBi1KtFQw8A0/jvXs+vA6nbSiVZW261M74QYqSDX2DPCYE9aX6addi/dsSl2ap0m626Bq77uxsqXwYzLdziJ2EMIUMNAD/4Se/YwfLsef2xclnc3HQ0NLNHRFamgx0tF9hzQmNPdjvagxCWXa3AbTZvte64/f27d+9UQUxiQBl4ACwssLW4SN57f41PtWz9FcsWl7ZcpZghfM4fY/AX2HNCYk/fdpmZibQ9U5XKbd3bdL1r99w4+8y2O9jau508DCBikMpB8P/7t9dPt0r6W3ZJXNp0lAeQJCLiaAchoZw18ye1EdNZYwn+DHZ6dKKZ3ywMiT19gz/qZ8Rmfzu9wR/bh+PAniRfDZ1UOx0dc1ARgSDdRsOTpfKlZdv+1us/+tzpe7eTt22BLQwgmQdAEPzv+3XvLevsmbuFEBcst5QiIsvcoc42GR2aMSN16iCrTvz2MOcJpp9ZdMaFPSHJOhNSt/4wzJ/ow4jY05P5DT9T+72vHQ7tW7ddslr1uiJpXWBvWH/3G/7s2Fv2Lg42CDIhUAd73u7+YsW2/lYBcJVS5C9eyJbpouUCe8JSYE/fdpP8ZGYlS2UpJNBqtn7pyzfUPpcVh/rOAO2TC+933rp0miWsTynW7CqvE/wF9hTYsxLYk+YnCZLKaSqtNEvL+tRrbt1/2t7t5C0scN/4Tp0BggbqT+AUu6S/QUJscTyliCaQ+dPaGDjzo7jaE4M9g/ZzFuyZ3NUeztaH5qBiVlalIlmrfU7Tuepnn6vtB4C0q0MpI8R3c3GRtJDqa5YttrQ8bzLBT0YblKaTxQ5nOigjBz8NHvw9s+VKYc8Egt/vwzFjDxn9nKUPI3ZIkPSay0qU7C3Cpq91Ap97gLMjiQNgYQFycZH0+96hPl4uy4uWW8oTJArsifN10ABD9EAW2NPVyYY9iYNMCuk0Gl6pOnPRtX9e//jiIultt0AiQWJHRrC2532/7l5TrVlfWW4phUmc8Ka1MXDm75+RetqNsVNgT5Kfps7qwZ6ecndblWarsnW0fu1Xfnt2T9LaoZ4ZYGGBxa7d0Df/SnOTVRa3tRztMaOznqfAniw6YRsF9qS0S0Y/Z+nDDMHf/kS4y45nVcq3vfbTRzbt3gEdd1Ich0CCQCxK8oO2LeaU9m9PKbAnKxok2ED0QBbY09UZDXtidYiIlQdRtuaEFh8EEd95ZW+8h7ouQJ8PvMP9BaskvthyWRGKtT3ZdRLq9OgU2DMJ7Om1yQDgyUpZqmbrDV9+Z+32KArFIZClIG5hFkTA+Nf2kFFnpOAvsKfAnjSbfm3NTAxBGrgl7hfizgBYWLjD2r2bVP1p79pKWVzqeEqBSBbYk0UnwQaiB7LAnq7OBLAnxoJ/abSh7JnqpbUzGtfu3klq28IdnYFgzAB3av8D8UHN4ORRm9GJYm1P5LuUzE/d+plmwujBztKHAwa/6XOPb5Smk8VOOvZEtwfO/BRTRzND0gcBYG871jtVAvZ/7/XuGyol6++ajp/9U432c6JfnR6dLHaKtT092DOwzhCZP22GHSHJjD3zp8ywDFalWk26y4037nl77YvBuYAAgM2bwbt2sGSm39fRRhHpsEGcSGsjprMK7BnEToE9SdjT82m7nlYKWuvf38EsN+8IdnWBBS2Sfv87mheQZd2ntBSAFiNn/qyOZ7aTnpF62o2xMynsSQ6qCWV+cCbfTrCrPf1jSJAWgnTLcS/6xjvnHwKzELe0zwO0sN9j29JiVjrR6CBOkFFnpOAvrvYUV3vSbGYMfgKgtZaVimVL+R4A2HYnBAFMCzegVnfxsBR8htL+L19DO5FZJ6FDQ+XiBvYe7MnSh0ME/+RmwvTgN+t36qTYGWkmZGZRKpHyvKeXa9Xz9+5AXQDES673ypKNMzytdSf4KUODwNDBH7c9zIAx/cyiM66DHZIswW/6GTPbJOp0S8k+jBD8ps89vlGaThY76dgT3R446ZJRJ4uOIFKuo61K+YxSo/5KELFgMBHEFZYFJiJVYE8fP1ODqsCeVYc9UT+JlCgJliSvADMJAjEzv8pTII78MjxQ5jd1zHKME/2DP8Zxo07URpKdHp2EqxtCACQAIkCQXxbULre3Bfl1hFEnrMPZdChc7q/DPTo0iB0RU6agjfj+6CknJZ3oIOvocLicJRn2HKsEnR4L2exwt57QDoi19yoQMd10ff0FFVm5hwineO2Fb/0bHB57+o/a9IzU027KzqYFPwn/c60Bx6PEgx00HWQtMnyOZv7svhi+p+1bMM2zUWeUmcD4XINhS4Yt/b7QHG5noMwfKqdjz/HI/GE7zCTLYFb70Vy6zCpZpU1SiI2Op3TwGMOhnOgTlP0dX5kfuYh8neUWgQiozWg+52z03DwdBH+czd7Mx4kHO7GNmM+Tfkwjo+x6mqQlmNoNpwaZYYfMgQ2GbRH/9BBbzxyBcF1C2WZY0hgIab5l6OexZ/5RsCdUh0ipprYqsxtdz91ksaLLI
+      - name: Build APK
+        env:
+          MAKE_KEY: ${{ inputs.make_key }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -e
+          KS=""; PASS=""
+          if [ -n "$MAKE_KEY" ]; then
+            keytool -genkeypair -keystore "$PWD/rpf-release.jks" -alias rpfkey -keyalg RSA -keysize 2048 -validity 10000 -storepass "$MAKE_KEY" -keypass "$MAKE_KEY" -dname "CN=RPFSkinEditor"
+            base64 -w0 rpf-release.jks > keystore-base64.txt
+            KS="$PWD/rpf-release.jks"; PASS="$MAKE_KEY"
+          elif [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            KS="$RUNNER_TEMP/release.jks"; PASS="$SECRET_PASS"
+          fi
+          gradle assembleDebug --no-daemon
+          if [ -n "$KS" ]; then
+            KEYSTORE_FILE="$KS" KEYSTORE_PASSWORD="$PASS" KEY_ALIAS=rpfkey KEY_PASSWORD="$PASS" gradle assembleRelease bundleRelease --no-daemon
+          fi
+      - name: Unggah APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RPFSkinEditor-APK
+          path: |
+            app/build/outputs/apk/**/*.apk
+            app/build/outputs/bundle/release/*.aab
+      - name: Unggah kunci rilis (SIMPAN BAIK-BAIK)
+        if: ${{ inputs.make_key != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: KUNCI-RILIS-JANGAN-HILANG
+  
